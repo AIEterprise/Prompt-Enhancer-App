@@ -1,0 +1,6 @@
+{
+  "name": "Prompt Enhancer Pro",
+  "description": "An application to enhance prompts using Gemini and convert them to JSON or Markdown formats with Firebase authentication.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

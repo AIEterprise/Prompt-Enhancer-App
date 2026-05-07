@@ -1,0 +1,53 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Phase 4.0: Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Phase 3: Primitive Definition
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isVerifiedUser() { return isSignedIn() && request.auth.token.email_verified == true; }
+    
+    // User Entity Validator
+    function isValidUser(data) {
+      return data.keys().hasAll(['email', 'createdAt', 'updatedAt']) 
+        && data.keys().size() == 3
+        && data.email is string && data.email.size() <= 256
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+    
+    function isValidUserUpdate(data) {
+      return data.email is string && data.email.size() <= 256
+        && data.updatedAt == request.time;
+    }
+
+    // Users Collection
+    match /users/{userId} {
+      allow get: if isVerifiedUser() && request.auth.uid == userId && isValidId(userId);
+      allow list: if false; // Users shouldn't be publicly listed
+      
+      allow create: if isVerifiedUser() 
+        && request.auth.uid == userId 
+        && isValidId(userId)
+        && isValidUser(incoming());
+        
+      allow update: if isVerifiedUser()
+        && request.auth.uid == userId 
+        && isValidId(userId)
+        && isValidUserUpdate(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['updatedAt'])
+        && incoming().createdAt == existing().createdAt
+        && incoming().email == existing().email;
+        
+      allow delete: if false;
+    }
+  }
+}
